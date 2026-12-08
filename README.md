@@ -33,7 +33,6 @@ OpenSCAD runs as WebAssembly in the browser; no server is needed.
 | `scripts/fetch-engine.sh` | Downloads OpenSCAD WASM 2025.03.25 (npm package `openscad-playground`) and the fonts (used by GitHub Actions) |
 | `scripts/fetch-engine.ps1` | The same for Windows, for local testing |
 | `scripts/test-local.ps1` | Local test server (PowerShell 7) |
-| `scripts/push-changes.ps1` | Commit and push to `main` after a confirmation |
 | `.github/workflows/pages.yml` | Builds and publishes on every push to `main` |
 
 The engine (`engine/`) is not part of the repository; the workflow downloads it during the build.
@@ -47,11 +46,10 @@ To add a font:
 1. Add an entry to `fonts.json`: family name as in the font file, folder in the google/fonts repository, one file per style (keys: regular, bold, italic, bold italic, light, light italic, extrabold, black), license file.
 2. Optional: add the family to the `font_family` dropdown in `model.scad` (only used by desktop OpenSCAD; the web generator reads the list from `fonts.json`).
 
-## Workflow (Windows, PowerShell 7)
-Run the scripts from the project folder. Testing and publishing are separate steps.
+## Local testing (Windows, PowerShell 7)
+Run from the project folder:
 
-    .\scripts\test-local.ps1         # 1. test locally: http://localhost:8000 (Ctrl+C to stop)
-    .\scripts\push-changes.ps1       # 2. commit and push to main; GitHub Actions rebuilds the page
+    .\scripts\test-local.ps1         # http://localhost:8000 (Ctrl+C to stop)
 
 `test-local.ps1` downloads the engine on first use (`-Refresh` downloads it again) and serves the files
 without caching, so a browser reload shows your latest changes. No Python needed.
