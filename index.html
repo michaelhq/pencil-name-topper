@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pencil Name Topper</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <aside id="panel">
+    <h1 id="title">Pencil Name Topper</h1>
+    <p class="hint">Parameter anpassen, Vorschau prüfen, als 3MF (Multi-Material, PrusaSlicer) oder STL herunterladen.</p>
+    <form id="params"><p class="hint">Engine wird geladen …</p></form>
+    <div class="actions">
+      <button id="render" type="button" disabled>Generieren</button>
+      <button id="dl3mf" type="button" disabled>3MF herunterladen</button>
+      <button id="dlstl" type="button" disabled>STL herunterladen</button>
+      <button id="reset" type="button">Zurücksetzen</button>
+    </div>
+    <label class="auto"><input id="auto" type="checkbox" checked> Automatisch neu generieren</label>
+    <div id="status"></div>
+    <details id="logbox"><summary>OpenSCAD-Log</summary><pre id="log"></pre></details>
+    <footer>Läuft vollständig im Browser mit <a href="https://github.com/openscad/openscad-playground">OpenSCAD (WebAssembly)</a>. Quellcode: <a href="model.scad">model.scad</a></footer>
+  </aside>
+  <main id="viewer"></main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
