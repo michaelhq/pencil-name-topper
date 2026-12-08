@@ -8,8 +8,8 @@ OpenSCAD runs as WebAssembly in the browser; no server is needed.
 ## Features
 - 3D preview with solid (three-point lighting and shadow), x-ray and wireframe view; every parameter with a description and tooltip; light/dark/system theme
 - Several names at once (one per line); each name becomes its own topper
-- Base follows the letters (`outline`, rounded or sharp corners) or is a rounded rectangle (`straight`)
-- Letters raised, inlaid flush with the top (two colors with MMU or INDX) or engraved (recess only, one color)
+- Base follows the letters (`outline`, rounded or sharp corners), is a rounded rectangle (`straight`) or consists of the letters only (`letters`, with adjustable letter spacing and a check that all letters are connected)
+- Letters raised, inlaid flush with the top (two colors with MMU or INDX), engraved (recess only) or none (one color)
 - Round or hexagonal pencil hole (hexagon printed with a vertex on top, no supports needed)
 - Hole along the name (front back) or across it (top bottom), as through hole or blind hole, centered automatically for each font and name
 - Hole tube: the base is filled around the whole hole, so it stays closed between and under letters; blind holes keep a closed end

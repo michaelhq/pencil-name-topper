@@ -18,7 +18,7 @@ export default {
   parts: [
     { id: "base",    label: "Base",    colorParam: "base_color",    extruder: 1 },
     // when(v): the part exists only if this returns true (engraved letters have no letters part)
-    { id: "letters", label: "Letters", colorParam: "letters_color", extruder: 2, when: (v) => v.letter_mode !== "engraved" },
+    { id: "letters", label: "Letters", colorParam: "letters_color", extruder: 2, when: (v) => !["engraved", "none"].includes(v.letter_mode) },
   ],
   maxExtruders: 5,
   // Dependencies between parameters (v = current values):
@@ -26,9 +26,16 @@ export default {
   //   min(v) / max(v): dynamic limits for number fields
   //   options(v): allowed option values; mapTo[old] picks the replacement when the current value is not allowed
   dependencies: {
-    letter_thickness: { max: (v) => (v.letter_mode === "raised" ? 5 : 2) },
-    letters_color: { enabled: (v) => v.letter_mode !== "engraved" },
-    extruder_letters: { enabled: (v) => v.letter_mode !== "engraved" },
+    letters_color: { enabled: (v) => !["engraved", "none"].includes(v.letter_mode) },
+    extruder_letters: { enabled: (v) => !["engraved", "none"].includes(v.letter_mode) },
+    letter_thickness: { enabled: (v) => v.letter_mode !== "none", max: (v) => (v.letter_mode === "raised" ? 5 : 2) },
+    // Base shape letters: no engraving (it would remove the whole top), no margin
+    letter_mode: {
+      options: (v) => (v.base_shape === "letters" ? ["none", "raised", "inlaid"] : ["raised", "inlaid", "engraved", "none"]),
+      mapTo: { engraved: "none" },
+    },
+    outline_margin: { enabled: (v) => v.base_shape !== "letters" },
+    hole_tube: { enabled: (v) => v.base_shape !== "letters" },
     hole_side: {
       enabled: (v) => v.hole_type === "blind" || v.extension_length > 0,
       options: (v) => (v.hole_orientation === "top bottom" ? ["bottom", "top"] : ["left", "right"]),

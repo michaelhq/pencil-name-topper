@@ -12,14 +12,16 @@ font_family = "Comic Neue"; // [Abril Fatface, Alfa Slab One, Amatic SC, Anton, 
 font_style = "bold"; // [regular, bold, italic, bold italic, light, light italic, extrabold, black]
 // Size of the letters in mm (cap height roughly equals this value).
 letter_height = 12; // [5:0.5:40]
-// Letters: raised on top of the base, inlaid flush into the base (two colors with MMU or INDX; the 3MF assigns base and letters to different extruders) or engraved (recess only, one color).
-letter_mode = "raised"; // [raised, inlaid, engraved]
+// Letters: raised on top of the base, inlaid flush into the base (two colors with MMU or INDX; the 3MF assigns base and letters to different extruders), engraved (recess only, one color) or none (base only, one color; e.g. with base shape letters).
+letter_mode = "raised"; // [raised, inlaid, engraved, none]
 // Height of raised letters, or depth of inlaid and engraved letters, in mm (inlaid and engraved: at most 2 mm).
 letter_thickness = 1.4; // [0.2:0.2:5]
+// Spacing between the letters as a factor (1 = normal). Below 1 the letters move closer and overlap, which keeps them connected with the base shape letters.
+letter_spacing = 1; // [0.6:0.01:1.3]
 
 /* [Base] */
-// Shape of the base: outline follows the letters, straight is a rectangle around the whole name.
-base_shape = "outline"; // [outline, straight]
+// Shape of the base: outline follows the letters with a margin, straight is a rectangle around the whole name, letters uses the letters themselves without margin. For letters, use a heavy font, reduce the letter spacing so the letters overlap, and choose a letter height of about twice the hole size, so the hole stays inside the letters.
+base_shape = "outline"; // [outline, straight, letters]
 // Thickness of the base in mm. Must be larger than the hole.
 base_height = 12; // [4:0.5:30]
 // How far the base extends beyond the letters in mm.
@@ -44,7 +46,7 @@ hole_side = "left"; // [bottom, top, left, right]
 hole_depth = 25; // [5:1:150]
 // Wall thickness around the hole in mm, used for the hole tube, the extension and the closed end of a blind hole.
 hole_wall = 2; // [1:0.2:6]
-// Fills the base around the hole (a tube with hole wall thickness) within the outer contour of the name, so the hole stays closed between letters. For top bottom holes only the half of the name on the opening side is filled; the other half keeps the letter contour.
+// Fills the base around the hole (a tube with hole wall thickness) within the outer contour of the name, so the hole stays closed between letters. For top bottom holes only the half of the name on the opening side is filled; the other half keeps the letter contour. Not used with the base shape letters.
 hole_tube = true;
 // The hole is centered automatically: front back holes in the middle between the lowest and highest point of the letters (descenders such as g or y included), top bottom holes in the middle of the name. This value shifts it in mm.
 hole_offset = 0; // [-30:0.5:30]
@@ -75,12 +77,14 @@ hole_fn = hole_shape == "hexagon" ? 6 : 100;
 axis = hole_orientation == "top bottom" ? 1 : 0;
 // Opening side: -1 = bottom/left, +1 = top/right (bottom and left are equivalent, as are top and right)
 side = (hole_side == "top" || hole_side == "right") ? 1 : -1;
-tm = textmetrics(text_string, size = letter_height, font = font_name, halign = "left", valign = "baseline");
+tm = textmetrics(text_string, size = letter_height, font = font_name, halign = "left", valign = "baseline", spacing = letter_spacing);
 // Automatic hole position across its axis: front back in the middle of the letters' height
 // (descenders included), top bottom in the middle of the text
 hole_t = (axis == 0 ? tm.position[1] + tm.size[1] / 2 : tm.position[0] + tm.size[0] / 2) + hole_offset;
-bb_min = tm.position - [outline_margin, outline_margin];
-bb_max = tm.position + tm.size + [outline_margin, outline_margin];
+// Margin of the base around the letters (none for the base shape letters)
+margin = base_shape == "letters" ? 0 : outline_margin;
+bb_min = tm.position - [margin, margin];
+bb_max = tm.position + tm.size + [margin, margin];
 ext = max(extension_length, 0);
 // Outer ends of the topper along the hole axis (extension included)
 end_lo = bb_min[axis] - (side < 0 ? ext : 0);
@@ -112,7 +116,7 @@ if (hole_type == "blind" && hole_depth > max_depth)
     echo(str("WARNING: hole_depth reduced to ", depth, " mm to keep a closed end of ", hole_wall, " mm."));
 
 module name_text() {
-    text(text_string, size = letter_height, font = font_name, halign = "left", valign = "baseline");
+    text(text_string, size = letter_height, font = font_name, halign = "left", valign = "baseline", spacing = letter_spacing);
 }
 
 module base_2d() {
@@ -120,6 +124,8 @@ module base_2d() {
         r = min(corner_radius, (bb_max[1] - bb_min[1]) / 2 - 0.01);
         offset(r = r) offset(delta = -r)
             translate(bb_min) square(bb_max - bb_min);
+    } else if (base_shape == "letters") {
+        name_text();
     } else {
         if (outline_corners == "sharp") offset(delta = outline_margin) name_text();
         else offset(r = outline_margin) name_text();
@@ -140,7 +146,7 @@ module tube_2d() {
     // For top bottom holes it only fills the half of the name on the opening side;
     // on the other side the hole follows the letter contour (see hole()).
     mid = (bb_min[axis] + bb_max[axis]) / 2;
-    if (hole_tube) intersection() {
+    if (hole_tube && base_shape != "letters") intersection() {
         // front back: morphological closing of the base (fills gaps narrower than the tube, keeps the
         // rounded contour at the ends); top bottom: convex hull, filled on the opening side only
         if (axis == 0) offset(r = -tube_r) offset(r = tube_r) base_2d();
@@ -201,8 +207,8 @@ module base_with_hole() {
 
 // Letters part: raised on top of the base, or the filling of the recess (inlaid); none when engraved
 module letters() {
-    if (letter_mode == "engraved") {
-        // recess only, no letters part
+    if (letter_mode == "engraved" || letter_mode == "none") {
+        // recess only or base only: no letters part
     } else if (inlay) {
         difference() {
             translate([0, 0, base_height - letter_depth])
@@ -217,7 +223,7 @@ module letters() {
 
 module name_topper() {
     if (part == "all" || part == "base")    color(base_color)    base_with_hole();
-    if ((part == "all" || part == "letters") && letter_mode != "engraved") color(letters_color) letters();
+    if ((part == "all" || part == "letters") && letter_mode != "engraved" && letter_mode != "none") color(letters_color) letters();
 }
 
 name_topper();

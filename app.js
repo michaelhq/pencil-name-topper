@@ -543,7 +543,8 @@ function rangeText(p) {
 function updateDependencies() {
   let adjusted = false;
   const v = values();
-  for (const [name, dep] of Object.entries(config.dependencies || {})) {
+  // Two passes, so rules that depend on a value changed by another rule see the new value
+  for (const [name, dep] of [...Object.entries(config.dependencies || {}), ...Object.entries(config.dependencies || {})]) {
     const el = form.elements[name];
     if (!el) continue;
     if (dep.options && el.tagName === "SELECT") {
@@ -562,6 +563,7 @@ function updateDependencies() {
       }
       const next = allowed.includes(current) ? current : (allowed.includes(dep.mapTo?.[current]) ? dep.mapTo[current] : allowed[0]);
       el.value = JSON.stringify(next);
+      v[name] = next;
     }
     if ((dep.min || dep.max) && el.type === "number") {
       // Dynamic limits: correct the value if it is outside, and keep the slider in step
@@ -658,8 +660,14 @@ async function render() {
     showItems(items, vals);
     logEl.textContent = logs.join("\n");
     const warn = logs.filter((l) => /^WARNING/.test(l));
+    // Base shape letters: the letters must touch, otherwise the topper falls apart
+    const loose = vals.base_shape === "letters"
+      ? items.filter((it) => countBodies(it.parts[0].stl) > 1).map((it) => it.name) : [];
     const n = items.length > 1 ? `${items.length} toppers, ` : "";
     setStatus(`Done: ${n}${((performance.now() - t0) / 1000).toFixed(1)} s` + (warn.length ? ` – ${warn.length} warning(s), see log` : ""));
+    if (loose.length) {
+      setStatus(`Letters not connected in: ${loose.join(", ")}. Reduce the letter spacing (or use a heavier font) until they touch.`, true);
+    }
     setExportEnabled(true);
   } else {
     logEl.textContent = error;
@@ -691,6 +699,20 @@ function stlBounds(buffer) {
     }
   }
   return { min, max };
+}
+
+// Number of separate bodies in a binary STL (union-find over shared vertices)
+function countBodies(buffer) {
+  const { verts, tris } = stlToIndexed(buffer, [0, 0, 0]);
+  const parent = new Int32Array(verts.length / 3).map((_, i) => i);
+  const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+  for (let t = 0; t < tris.length; t += 3) {
+    const a = find(tris[t]), b = find(tris[t + 1]), c = find(tris[t + 2]);
+    parent[b] = a; parent[find(c)] = a;
+  }
+  const roots = new Set();
+  for (let i = 0; i < parent.length; i++) roots.add(find(i));
+  return roots.size;
 }
 
 // Place the toppers behind each other: each starts at x=0, z=0, separated by listGap in y
