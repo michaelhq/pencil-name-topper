@@ -1,9 +1,13 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pencil Name Topper</title>
+  <script>
+    // Apply the saved theme before the page renders to avoid a flash
+    try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch {}
+  </script>
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
     {
@@ -17,21 +21,54 @@
 </head>
 <body>
   <aside id="panel">
-    <h1 id="title">Pencil Name Topper</h1>
-    <p class="hint">Parameter anpassen, Vorschau prüfen, als 3MF (Multi-Material, PrusaSlicer) oder STL herunterladen.</p>
-    <form id="params"><p class="hint">Engine wird geladen …</p></form>
+    <header>
+      <h1 id="title">Pencil Name Topper</h1>
+      <label class="theme" title="Color theme of this page. System follows your operating system setting.">
+        Theme
+        <select id="theme">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+    </header>
+    <p class="hint" id="subtitle"></p>
+    <form id="params"><p class="hint">Loading engine …</p></form>
     <div class="actions">
-      <button id="render" type="button" disabled>Generieren</button>
-      <button id="dl3mf" type="button" disabled>3MF herunterladen</button>
-      <button id="dlstl" type="button" disabled>STL herunterladen</button>
-      <button id="reset" type="button">Zurücksetzen</button>
+      <button id="render" type="button" disabled title="Render the model with the current parameters.">Generate</button>
+      <button id="dl3mf" type="button" disabled title="One object per name, each with the parts Base and Letters assigned to the selected extruders. Open in PrusaSlicer.">Download 3MF</button>
+      <button id="dlstl" type="button" disabled title="One name: a single STL with both parts. Several names: a ZIP with one STL per name.">Download STL</button>
+      <button id="reset" type="button" title="Restore all default values.">Reset</button>
     </div>
-    <label class="auto"><input id="auto" type="checkbox" checked> Automatisch neu generieren</label>
-    <div id="status"></div>
-    <details id="logbox"><summary>OpenSCAD-Log</summary><pre id="log"></pre></details>
-    <footer>Läuft vollständig im Browser mit <a href="https://github.com/openscad/openscad-playground">OpenSCAD (WebAssembly)</a>. Quellcode: <a href="model.scad">model.scad</a></footer>
+    <div class="actions prusa">
+      <button id="easyprint" type="button" disabled title="Uploads the 3MF to Prusa and opens it in EasyPrint (browser slicer, Printables account required).">Print with EasyPrint</button>
+      <button id="prusaslicer" type="button" disabled title="Uploads the 3MF to Prusa and opens it in the installed PrusaSlicer.">Open in PrusaSlicer</button>
+    </div>
+    <p class="hint small">EasyPrint and PrusaSlicer upload the model to Prusa. Downloads stay on your computer.</p>
+    <label class="auto" title="Render again automatically shortly after a parameter changes."><input id="auto" type="checkbox" checked> Regenerate automatically</label>
+    <div id="status" role="status"></div>
+    <details id="logbox"><summary>OpenSCAD log</summary><pre id="log"></pre></details>
+    <footer>Runs entirely in your browser using <a href="https://github.com/openscad/openscad-playground">OpenSCAD (WebAssembly)</a>. Source: <a href="model.scad">model.scad</a></footer>
   </aside>
-  <main id="viewer"></main>
+  <div id="resizer" role="separator" aria-orientation="vertical" aria-label="Resize the side panel" tabindex="0"
+       title="Drag to resize the panel (double-click: default width)"></div>
+  <main id="viewer">
+    <div id="viewbar" role="toolbar" aria-label="View">
+      <button type="button" data-mode="solid" title="Shaded model with shadows">Solid</button>
+      <button type="button" data-mode="xray" title="Transparent model; shows the hole and hidden edges">X-ray</button>
+      <button type="button" data-mode="wireframe" title="Triangle mesh as lines">Wireframe</button>
+      <button type="button" id="fit" title="Fit the model into the view">Fit</button>
+    </div>
+  </main>
+  <dialog id="prusa-dialog" aria-labelledby="prusa-title">
+    <h2 id="prusa-title">Send to Prusa</h2>
+    <p id="prusa-info" role="status" aria-live="polite"></p>
+    <progress id="prusa-progress" max="100" value="0" aria-label="Upload progress"></progress>
+    <div class="actions">
+      <a id="prusa-continue" class="button primary" rel="noopener noreferrer" hidden></a>
+      <button id="prusa-close" type="button">Cancel</button>
+    </div>
+  </dialog>
   <script type="module" src="app.js"></script>
 </body>
 </html>

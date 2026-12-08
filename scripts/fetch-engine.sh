@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Holt die OpenSCAD-WASM-Engine (2025.03.25, Manifold-Backend) und eine Schriftauswahl nach ./engine
-# Quelle: npm-Paket openscad-playground (GPL-2.0-or-later)
+# Downloads the OpenSCAD WASM engine (2025.03.25, Manifold backend) and the fonts listed in fonts.json to ./engine
+# Engine source: npm package openscad-playground (GPL-2.0-or-later)
+# Fonts: "playground" fonts come from the same package, all others from github.com/google/fonts
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VERSION="2.4.0"
-FONTS="fonts.conf LICENSE AUTHORS LiberationSans-Regular.ttf LiberationSans-Bold.ttf LiberationSans-Italic.ttf LiberationSans-BoldItalic.ttf NotoSans-Regular.ttf NotoSans-Bold.ttf NotoSans-Italic.ttf"
+GF="https://raw.githubusercontent.com/google/fonts/main"
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -12,15 +13,28 @@ trap 'rm -rf "$TMP"' EXIT
 
 rm -rf engine && mkdir -p engine/fonts
 cp "$TMP/package/dist/wasm/openscad.js" "$TMP/package/dist/wasm/openscad.wasm" engine/
-unzip -oq "$TMP/package/dist/libraries/fonts.zip" $FONTS -d engine/fonts
+unzip -oq "$TMP/package/dist/libraries/fonts.zip" -d "$TMP/fonts"
+cp "$TMP/fonts/fonts.conf" engine/fonts/
+cp "$TMP/fonts/LICENSE" engine/fonts/LICENSE-Liberation-Noto.txt
 
-# Zusaetzliche Google Fonts (SIL Open Font License 1.1), statische TTF aus github.com/google/fonts
-GF="https://raw.githubusercontent.com/google/fonts/main/ofl"
-for f in Regular Bold Italic BoldItalic Light LightItalic; do
-  curl -sSfL -o "engine/fonts/ComicNeue-$f.ttf" "$GF/comicneue/ComicNeue-$f.ttf"
+# One line per file: source <TAB> file ; license files are renamed to <Family>-<license>
+node -e '
+const fonts = require("./fonts.json");
+for (const f of fonts) {
+  for (const file of Object.values(f.styles)) console.log(`${f.source}\t${file}\t${file}`);
+  if (f.license) console.log(`${f.source}\t${f.license}\t${f.family.replace(/ /g, "")}-${f.license}`);
+}' | while IFS=$'\t' read -r src file target; do
+  if [ "$src" = "playground" ]; then
+    cp "$TMP/fonts/$file" "engine/fonts/$target"
+  else
+    curl -sSfL -o "engine/fonts/$target" "$GF/$src/$file"
+  fi
 done
-curl -sSfL -o engine/fonts/OFL-ComicNeue.txt "$GF/comicneue/OFL.txt"
 
-# Liste der Fonts fuer den Worker
-( cd engine/fonts && ls -1 | grep -E '\.(ttf|otf|conf)$' | node -e 'const l=require("fs").readFileSync(0,"utf8").trim().split("\n");console.log(JSON.stringify(l))' > list.json )
-echo "Engine bereit:"; du -sh engine
+# Font list for the worker
+node -e '
+const fonts = require("./fonts.json");
+const list = { base: ["fonts.conf", "LiberationSans-Regular.ttf"], families: {} };
+for (const f of fonts) list.families[f.family] = f.styles;
+require("fs").writeFileSync("engine/fonts/list.json", JSON.stringify(list));'
+echo "Engine ready:"; du -sh engine

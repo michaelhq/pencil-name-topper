@@ -1,17 +1,30 @@
-// Web Worker: laedt die OpenSCAD-WASM-Engine einmal und rendert model.scad
-// mit den uebergebenen Parametern (-D name=wert) zu einer binaeren STL.
+// Web worker: loads the OpenSCAD WASM engine once and renders model.scad
+// with the given parameters (-D name=value) to a binary STL.
+// Fonts are loaded on demand: only the files of the selected font family (plus a fallback font).
 import OpenSCAD from "./engine/openscad.js";
 
 const MODEL = "./model.scad";
-let ready;            // Promise fuer die einmalige Initialisierung
-let wasmModule;      // kompiliertes WebAssembly.Module (wird pro Lauf neu instanziiert)
-let fonts = [];      // [[name, Uint8Array], ...]
-let source = "";     // Inhalt von model.scad
+const ENGINE_ARGS = ["--enable=textmetrics"];
+let ready;              // promise for one-time initialisation
+let wasmModule;         // compiled WebAssembly.Module (instantiated anew for each run)
+let fontList;           // { base: [...], families: { name: { style: file } } }
+const fontCache = new Map(); // file name -> Promise<Uint8Array>
+let source = "";        // contents of model.scad
 
 async function fetchBytes(url) {
   const r = await fetch(url);
   if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
   return new Uint8Array(await r.arrayBuffer());
+}
+
+function fontFile(name) {
+  if (!fontCache.has(name)) fontCache.set(name, fetchBytes(`./engine/fonts/${name}`));
+  return fontCache.get(name);
+}
+
+async function fontsFor(family) {
+  const files = [...new Set([...fontList.base, ...Object.values(fontList.families[family] || {})])];
+  return Promise.all(files.map(async (n) => [n, await fontFile(n)]));
 }
 
 async function init() {
@@ -21,15 +34,14 @@ async function init() {
   } catch {
     wasmModule = await WebAssembly.compile(await fetchBytes(wasmUrl));
   }
-  const list = await (await fetch("./engine/fonts/list.json")).json();
-  fonts = await Promise.all(list.map(async (n) => [n, await fetchBytes(`./engine/fonts/${n}`)]));
+  fontList = await (await fetch("./engine/fonts/list.json")).json();
   const r = await fetch(MODEL, { cache: "no-cache" });
   if (!r.ok) throw new Error(`${MODEL}: HTTP ${r.status}`);
   source = await r.text();
 }
 
-// callMain ist nicht wiederholt aufrufbar -> pro Lauf eine frische Instanz
-async function run(args, outPath) {
+// callMain cannot be called twice -> fresh instance per run
+async function run(args, outPath, fonts) {
   const log = [];
   const inst = await OpenSCAD({
     noInitialRun: true,
@@ -47,19 +59,19 @@ async function run(args, outPath) {
 
   let code;
   try {
-    code = inst.callMain(["/model.scad", ...args, "-o", outPath]);
+    code = inst.callMain(["/model.scad", ...ENGINE_ARGS, ...args, "-o", outPath]);
   } catch (e) {
-    throw new Error(`OpenSCAD abgebrochen: ${e}\n${log.join("\n")}`);
+    throw new Error(`OpenSCAD aborted: ${e}\n${log.join("\n")}`);
   }
   let out = null;
-  try { out = inst.FS.readFile(outPath); } catch { /* keine Ausgabe */ }
+  try { out = inst.FS.readFile(outPath); } catch { /* no output */ }
   if (code !== 0 || !out || out.length === 0) {
-    throw new Error(`OpenSCAD-Fehler (Code ${code})\n${log.join("\n")}`);
+    throw new Error(`OpenSCAD error (code ${code})\n${log.join("\n")}`);
   }
   return { out, log };
 }
 
-// Wert in OpenSCAD-Syntax fuer -D
+// value in OpenSCAD syntax for -D
 function toScad(v) {
   if (Array.isArray(v)) return `[${v.map(toScad).join(",")}]`;
   if (typeof v === "string") return JSON.stringify(v);
@@ -72,12 +84,13 @@ self.onmessage = async ({ data }) => {
     ready ??= init();
     await ready;
     if (type === "params") {
-      const { out } = await run(["--export-format=param"], "/params.json");
-      self.postMessage({ id, ok: true, params: JSON.parse(new TextDecoder().decode(out)) });
+      const { out } = await run(["--export-format=param"], "/params.json", await fontsFor(null));
+      self.postMessage({ id, ok: true, params: JSON.parse(new TextDecoder().decode(out)), families: fontList.families });
     } else if (type === "render") {
       const defs = Object.entries(data.values).flatMap(([k, v]) => ["-D", `${k}=${toScad(v)}`]);
       const t0 = performance.now();
-      const { out, log } = await run(["--backend=manifold", "--export-format=binstl", ...defs], "/out.stl");
+      const fonts = await fontsFor(data.fontFamily);
+      const { out, log } = await run(["--backend=manifold", "--export-format=binstl", ...defs], "/out.stl", fonts);
       const buf = out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength);
       self.postMessage({ id, ok: true, stl: buf, log, ms: Math.round(performance.now() - t0) }, [buf]);
     }

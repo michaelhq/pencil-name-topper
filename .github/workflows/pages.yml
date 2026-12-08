@@ -22,12 +22,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: OpenSCAD-Engine und Fonts holen
+      - name: Download OpenSCAD engine and fonts
         run: bash scripts/fetch-engine.sh
-      - name: Site zusammenstellen
+      - name: Assemble site
         run: |
           mkdir _site
-          cp -r index.html app.js config.js worker.js style.css model.scad engine _site/
+          cp -r index.html app.js config.js prusa.js worker.js style.css model.scad engine _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
