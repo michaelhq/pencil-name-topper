@@ -42,7 +42,7 @@ function setPanelWidth(w, save = true) {
 // Start width: saved value, otherwise depending on the window size
 setPanelWidth((() => {
   try { const w = Number(localStorage.getItem("panelWidth")); if (w) return w; } catch { /* storage unavailable */ }
-  return window.innerWidth >= 1700 ? 560 : window.innerWidth >= 1300 ? 440 : 360;
+  return window.innerWidth >= 1600 ? 520 : window.innerWidth >= 1100 ? 440 : 360;
 })(), false);
 resizer.setAttribute("aria-valuemin", String(PANEL_MIN));
 resizer.addEventListener("pointerdown", (e) => {
@@ -65,7 +65,7 @@ resizer.addEventListener("keydown", (e) => {
   else return;
   e.preventDefault();
 });
-resizer.addEventListener("dblclick", () => { try { localStorage.removeItem("panelWidth"); } catch { /* */ } setPanelWidth(window.innerWidth >= 1700 ? 560 : window.innerWidth >= 1300 ? 440 : 360, false); });
+resizer.addEventListener("dblclick", () => { try { localStorage.removeItem("panelWidth"); } catch { /* */ } setPanelWidth(window.innerWidth >= 1600 ? 520 : window.innerWidth >= 1100 ? 440 : 360, false); });
 window.addEventListener("resize", () => { if (panel.offsetWidth > panelMax()) setPanelWidth(panelMax(), false); });
 
 // ---------- Worker RPC ----------
