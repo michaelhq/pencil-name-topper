@@ -2,3 +2,7 @@ engine/
 _site/
 # local helper, not part of the repository
 scripts/push-changes.ps1
+push-changes.ps1
+update-project*.ps1
+1-create-project*.ps1
+2-publish-github*.ps1
